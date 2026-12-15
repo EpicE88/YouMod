@@ -365,6 +365,9 @@ jobs:
           chmod +x "$toolchain/clang" "$toolchain/clang++" "$toolchain/xcrun" "$toolchain/sysctl"
           export IOS_SDK="$sdk" IOS_TOOLCHAIN="$toolchain"
           export PATH="$toolchain:$PATH"
+          export LD="$toolchain/clang++" AS="$toolchain/clang -c"
+
+          sed -i '/--enable-vp9-decoder \\/a\    --enable-external-build \\' vendor/build_libvpx.sh
 
           make libvpx dav1d
           make clean package DEBUG=0 FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless SIDELOAD=1
