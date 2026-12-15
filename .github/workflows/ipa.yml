@@ -347,6 +347,7 @@ jobs:
             "--sdk iphoneos --show-sdk-path") printf '%s\n' "$IOS_SDK" ;;
             "--sdk iphoneos --find clang") printf '%s\n' "$IOS_TOOLCHAIN/clang" ;;
             "--sdk iphoneos --find clang++") printf '%s\n' "$IOS_TOOLCHAIN/clang++" ;;
+            "--sdk iphoneos --find as") printf '%s\n' "$IOS_TOOLCHAIN/clang" ;;
             "--sdk iphoneos --find ar") printf '%s\n' "$IOS_TOOLCHAIN/ar" ;;
             "--sdk iphoneos --find strip") printf '%s\n' "$IOS_TOOLCHAIN/strip" ;;
             "--sdk iphoneos --find nm") printf '%s\n' "$IOS_TOOLCHAIN/nm" ;;
