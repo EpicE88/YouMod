@@ -312,6 +312,59 @@ jobs:
         run: |
           cd YTUHD
           brew install meson ninja
+
+          sdk=$(find "$THEOS/sdks" -maxdepth 1 -type d -name 'iPhoneOS*.sdk' | sort -V | tail -n 1)
+          if [ -z "$sdk" ]; then
+            echo "::error::No iPhoneOS SDK found in $THEOS/sdks"
+            exit 1
+          fi
+
+          toolchain="$RUNNER_TEMP/ios-toolchain"
+          mkdir -p "$toolchain"
+          host_clang=$(command -v clang)
+          host_clangxx=$(command -v clang++)
+          cat > "$toolchain/clang" <<EOF
+          #!/bin/sh
+          exec "$host_clang" --target=arm64-apple-ios11.0 "\$@"
+          EOF
+          cat > "$toolchain/clang++" <<EOF
+          #!/bin/sh
+          exec "$host_clangxx" --target=arm64-apple-ios11.0 "\$@"
+          EOF
+
+          for tool in ar strip nm; do
+            llvm_tool=$(command -v "llvm-$tool" || find /usr/bin -maxdepth 1 -name "llvm-$tool-[0-9]*" | sort -V | tail -n 1)
+            if [ -z "$llvm_tool" ]; then
+              echo "::error::No LLVM $tool tool found"
+              exit 1
+            fi
+            ln -sf "$llvm_tool" "$toolchain/$tool"
+          done
+
+          cat > "$toolchain/xcrun" <<'EOF'
+          #!/bin/bash
+          case "$*" in
+            "--sdk iphoneos --show-sdk-path") printf '%s\n' "$IOS_SDK" ;;
+            "--sdk iphoneos --find clang") printf '%s\n' "$IOS_TOOLCHAIN/clang" ;;
+            "--sdk iphoneos --find clang++") printf '%s\n' "$IOS_TOOLCHAIN/clang++" ;;
+            "--sdk iphoneos --find ar") printf '%s\n' "$IOS_TOOLCHAIN/ar" ;;
+            "--sdk iphoneos --find strip") printf '%s\n' "$IOS_TOOLCHAIN/strip" ;;
+            "--sdk iphoneos --find nm") printf '%s\n' "$IOS_TOOLCHAIN/nm" ;;
+            *) echo "Unsupported xcrun invocation: $*" >&2; exit 1 ;;
+          esac
+          EOF
+          cat > "$toolchain/sysctl" <<'EOF'
+          #!/bin/bash
+          if [ "$*" = "-n hw.ncpu" ]; then
+            nproc
+          else
+            exec /usr/sbin/sysctl "$@"
+          fi
+          EOF
+          chmod +x "$toolchain/clang" "$toolchain/clang++" "$toolchain/xcrun" "$toolchain/sysctl"
+          export IOS_SDK="$sdk" IOS_TOOLCHAIN="$toolchain"
+          export PATH="$toolchain:$PATH"
+
           make libvpx dav1d
           make clean package DEBUG=0 FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless SIDELOAD=1
           mv packages/*.deb ${{ github.workspace }}/ytuhd.deb
